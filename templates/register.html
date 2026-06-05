@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>Регистрация | Пассажирам.РФ</title>
+    <link href="https://fonts.googleapis.com/css2?family=PT+Sans:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <h1>Пассажирам.РФ</h1>
+            <h2>Регистрация</h2>
+            <form id="registerForm">
+                <input type="text" id="login" placeholder="Логин (латиница, цифры, min 6)" required>
+                <input type="password" id="password" placeholder="Пароль (min 8 символов)" required>
+                <input type="text" id="full_name" placeholder="ФИО" required>
+                <input type="date" id="birth_date" placeholder="Дата рождения" required>
+                <input type="tel" id="phone" placeholder="Телефон" required>
+                <input type="email" id="email" placeholder="E-mail" required>
+                <div class="error" id="errorMsg"></div>
+                <button type="submit">Зарегистрироваться</button>
+            </form>
+            <p class="switch-link">Уже есть аккаунт? <a href="/login">Войти</a></p>
+        </div>
+    </div>
+    <script src="/static/script.js"></script>
+<script>
+    document.getElementById('registerForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const login = document.getElementById('login').value;
+        const password = document.getElementById('password').value;
+        const full_name = document.getElementById('full_name').value;
+        const birth_date = document.getElementById('birth_date').value;
+        const phone = document.getElementById('phone').value;
+        const email = document.getElementById('email').value;
+        const errorDiv = document.getElementById('errorMsg');
+        errorDiv.innerText = '';
+        
+        try {
+            const response = await fetch('/api/auth/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ login, password, full_name, birth_date, phone, email })
+            });
+            const data = await response.json();
+            if (response.ok) {
+                localStorage.setItem('token', data.access_token);
+                window.location.href = '/dashboard';
+            } else {
+                if (data.detail) {
+                    if (typeof data.detail === 'string') {
+                        errorDiv.innerText = data.detail;
+                    } else if (Array.isArray(data.detail)) {
+                        errorDiv.innerText = data.detail.map(err => err.msg).join(', ');
+                    } else {
+                        errorDiv.innerText = JSON.stringify(data.detail);
+                    }
+                } else {
+                    errorDiv.innerText = 'Ошибка регистрации';
+                }
+            }
+        } catch (err) {
+            errorDiv.innerText = 'Ошибка сети';
+        }
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Новая заявка | Пассажирам.РФ</title>
+    <link href="https://fonts.googleapis.com/css2?family=PT+Sans:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <h2>Оформление заявки на обучение</h2>
+            <form id="appForm">
+                <label>Вид транспорта</label>
+                <select id="transport" required>
+                    <option value="Автобус">Автобус</option>
+                    <option value="Электробус">Электробус</option>
+                    <option value="Трамвай">Трамвай</option>
+                </select>
+                <label>Дата начала обучения</label>
+                <input type="text" id="start_date" placeholder="ДД.ММ.ГГГГ" required>
+                <label>Способ оплаты</label>
+                <select id="payment" required>
+                    <option value="Наличные">Наличные</option>
+                    <option value="Банковская карта">Банковская карта</option>
+                    <option value="Онлайн">Онлайн</option>
+                </select>
+                <div class="error" id="errorMsg"></div>
+                <button type="submit">Отправить заявку</button>
+                <button type="button" id="backBtn" style="background:#6c757d;">Назад</button>
+            </form>
+        </div>
+    </div>
+    <script>
+        const token = localStorage.getItem('token');
+        if (!token) window.location.href = '/login.html';
+
+        document.getElementById('backBtn').onclick = () => window.location.href = '/dashboard.html';
+
+        document.getElementById('appForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const transport = document.getElementById('transport').value;
+            let start_date = document.getElementById('start_date').value;
+            const parts = start_date.split('.');
+            if (parts.length !== 3) {
+                document.getElementById('errorMsg').innerText = 'Неверный формат даты, используйте ДД.ММ.ГГГГ';
+                return;
+            }
+            const isoDate = `${parts[2]}-${parts[1]}-${parts[0]}`;
+            const payment = document.getElementById('payment').value;
+            const res = await fetch('/api/applications/new', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                body: JSON.stringify({ transport_type: transport, start_date: isoDate, payment_method: payment })
+            });
+            if (res.ok) {
+                alert('Заявка успешно создана!');
+                window.location.href = '/dashboard';
+            } else {
+                const err = await res.json();
+                document.getElementById('errorMsg').innerText = err.detail || 'Ошибка';
+            }
+        });
+    </script>
+</body>
+</html>

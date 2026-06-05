@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>Личный кабинет | Пассажирам.РФ</title>
+    <link href="https://fonts.googleapis.com/css2?family=PT+Sans:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <h1>Личный кабинет</h1>
+            <div class="slider" id="sliderMain">
+                <div class="slides">
+                    <div class="slide"><img src="/static/images/tram.jpg" alt="Трамвай"></div>
+                    <div class="slide"><img src="/static/images/electrobus.jpg" alt="Электробус"></div>
+                    <div class="slide"><img src="/static/images/new_year.jpg" alt="Новый год"></div>
+                    <div class="slide"><img src="/static/images/contactless.jpg" alt="Бесконтактная оплата"></div>
+                </div>
+                <button class="prev">&#10094;</button>
+                <button class="next">&#10095;</button>
+            </div>
+            <div style="display: flex; gap: 12px; margin: 20px 0;">
+                <button id="newAppBtn" style="flex:1;">➕ Новая заявка</button>
+                <button id="logoutBtn" style="flex:1; background:#6c757d;">🚪 Выйти</button>
+            </div>
+            <h3>Мои заявки</h3>
+            <div id="applicationsList"></div>
+            <div id="reviewModal" class="modal" style="display:none;">
+                <div class="modal-content">
+                    <span class="close">&times;</span>
+                    <h3>Оставить отзыв</h3>
+                    <textarea id="reviewText" rows="3" placeholder="Ваш отзыв..."></textarea>
+                    <button id="submitReview">Отправить</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="/static/script.js"></script>
+    <script>
+        let currentAppId = null;
+        const token = localStorage.getItem('token');
+        if (!token) window.location.href = '/login.html';
+
+        async function loadApplications() {
+            const res = await fetch('/api/applications/my', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (res.status === 401) { localStorage.removeItem('token'); window.location.href = '/new_application'; return; }
+            const apps = await res.json();
+            const container = document.getElementById('applicationsList');
+            if (apps.length === 0) {
+                container.innerHTML = '<p>У вас пока нет заявок.</p>';
+                return;
+            }
+            let html = '<ul class="app-list">';
+            apps.forEach(app => {
+                html += `<li>
+                    <strong>${app.transport_type}</strong> — ${app.start_date}<br>
+                    Оплата: ${app.payment_method}<br>
+                    Статус: <span class="status">${app.status}</span><br>
+                    ${app.review_text ? `<em>Отзыв: ${app.review_text}</em>` : 
+                      (app.status === 'Обучение завершено' ? `<button class="review-btn" data-id="${app.id}">Оставить отзыв</button>` : '')}
+                </li><hr>`;
+            });
+            html += '</ul>';
+            container.innerHTML = html;
+            document.querySelectorAll('.review-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    currentAppId = btn.dataset.id;
+                    document.getElementById('reviewModal').style.display = 'flex';
+                });
+            });
+        }
+
+        document.getElementById('newAppBtn').onclick = () => window.location.href = '/new_application';
+        document.getElementById('logoutBtn').onclick = () => { localStorage.removeItem('token'); window.location.href = '/login'; };
+
+        // модальное окно
+        const modal = document.getElementById('reviewModal');
+        document.querySelector('.close').onclick = () => modal.style.display = 'none';
+        document.getElementById('submitReview').onclick = async () => {
+            const text = document.getElementById('reviewText').value.trim();
+            if (!text) return alert('Введите отзыв');
+            const res = await fetch(`/api/applications/review/${currentAppId}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                body: JSON.stringify({ text })
+            });
+            if (res.ok) {
+                alert('Отзыв сохранён');
+                modal.style.display = 'none';
+                loadApplications();
+            } else {
+                const err = await res.json();
+                alert(err.detail || 'Ошибка');
+            }
+        };
+        loadApplications();
+        initSlider('sliderMain');
+    </script>
+</body>
+</html>
